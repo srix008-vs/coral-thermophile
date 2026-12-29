@@ -61,7 +61,7 @@
     state.completed = false;
     state.elapsed = 0;
     state.score = 0;
-    state.tideTimer = TIDE_DURATION;
+    state.tideTimer = state.level === 2 ? 10 : TIDE_DURATION;
     state.tidePhase = "EBB";
     state.cycle = 1;
     state.pulses = [];
@@ -157,10 +157,10 @@
   function update(dt) {
     state.elapsed += dt;
 
-    // Tide reversal timer
+    // Tide reversal timer (Level 1 = 12s, Level 2 = 10s balanced pacing)
     state.tideTimer -= dt;
     if (state.tideTimer <= 0) {
-      state.tideTimer = TIDE_DURATION;
+      state.tideTimer = state.level === 2 ? 10 : TIDE_DURATION;
       if (state.tidePhase === "EBB") {
         state.tidePhase = "FLOOD";
       } else {
@@ -177,26 +177,26 @@
       if (p.x < -10) p.x = WIDTH + 10;
     }
 
-    // Calcifying barriers & doors move in Level 2 with WARNING -> ACTIVE -> RECOVERY periods
+    // Calcifying barriers & doors move in Level 2 with balanced WARNING -> ACTIVE -> RECOVERY periods
     if (state.hazardsActive) {
-      const cycleDuration = 6.0;
+      const cycleDuration = 7.5;
       for (const b of state.barriers) {
         const p = ((state.elapsed / cycleDuration) + b.phaseOffset) % 1;
         b.progress = p;
-        if (p < 0.35) {
+        if (p < 0.42) {
           b.hazardState = "recovery";
           b.calcified = false;
-        } else if (p < 0.60) {
+        } else if (p < 0.66) {
           b.hazardState = "warning";
           b.calcified = false;
         } else {
           b.hazardState = "active";
           b.calcified = true;
         }
-        b.y = b.baseY + Math.sin(state.elapsed * 1.1 + b.phaseOffset * Math.PI * 2) * 28;
+        b.y = b.baseY + Math.sin(state.elapsed * 0.85 + b.phaseOffset * Math.PI * 2) * 20;
       }
       for (const d of state.doors) {
-        d.y = d.baseY + Math.sin(state.elapsed * 0.9 + d.id * 1.7) * 22;
+        d.y = d.baseY + Math.sin(state.elapsed * 0.7 + d.id * 1.7) * 16;
       }
     } else {
       for (const b of state.barriers) {
@@ -359,7 +359,8 @@
     }
 
     // Tide progress bar at top of canvas
-    const pct = Math.max(0, state.tideTimer / TIDE_DURATION);
+    const maxTide = state.level === 2 ? 10 : TIDE_DURATION;
+    const pct = Math.max(0, state.tideTimer / maxTide);
     ctx.fillStyle = "rgba(15, 23, 42, 0.7)";
     ctx.fillRect(24, 18, WIDTH - 48, 8);
     ctx.fillStyle = state.tidePhase === "EBB" ? "#22d3ee" : "#34d399";
