@@ -201,9 +201,10 @@
       if (!ember || ember.heat <= 2) continue;
       const targetDoor = state.doors[relay.targets[relay.channel]];
       const barrier = state.barriers[relay.targets[relay.channel]];
-      if (targetDoor && !targetDoor.charged && !barrier.calcified && state.charges >= 1) {
+      if (targetDoor && !targetDoor.charged && !targetDoor.credited && !barrier.calcified && state.charges >= 1) {
         state.charges -= 1;
         targetDoor.charged = true;
+        targetDoor.credited = true;
         targetDoor.power = 100;
         state.pulses.push({ x: targetDoor.x + targetDoor.w / 2, y: targetDoor.y, r: 22, alpha: 0.95 });
       }
@@ -643,6 +644,7 @@
   }
 
   function handleKeyDown(event) {
+    if (event.repeat) return; // Ignore held-key repeats to prevent double credits
     const key = event.key.toLowerCase();
     if (["arrowup", "arrowdown", " "].includes(key)) {
       event.preventDefault();
