@@ -23,6 +23,11 @@
 
   const TIDE_DURATION = 12; // seconds per ebb or flood interval
 
+  const INITIAL_RELAYS = [
+    { id: 0, x: 370, y: 185, r: 26, shape: "hex", channel: 0, targets: [0, 1], label: "NODE A" },
+    { id: 1, x: 370, y: 355, r: 26, shape: "diamond", channel: 0, targets: [1, 2], label: "NODE B" }
+  ];
+
   const state = {
     running: false,
     gameOver: false,
@@ -57,11 +62,14 @@
       { id: 2, x: 130, y: 400, r: 28, heat: 88, cooldown: 0, label: "EMBER C" }
     ];
 
-    // Two-node thermophile relay network
-    state.relays = [
-      { id: 0, x: 370, y: 185, r: 26, channel: 0, targets: [0, 1], label: "NODE A" },
-      { id: 1, x: 370, y: 355, r: 26, channel: 0, targets: [1, 2], label: "NODE B" }
-    ];
+    // Two-node thermophile relay network (cloned from INITIAL_RELAYS so reset restores layout)
+    state.relays = INITIAL_RELAYS.map((r) => ({
+      ...r,
+      homeX: r.x,
+      homeY: r.y,
+      status: "idle" // "idle" | "selected" | "completed"
+    }));
+    state.selectedRelayId = null;
 
     // Calcifying tide barriers kept inactive (dormant) for this step
     state.barriers = [
@@ -181,6 +189,18 @@
       const d = state.doors[i];
       d.power = Math.max(0, Math.min(100, d.power + (doorGain[i] - doorDrain) * dt));
       if (d.power > 0) poweredDoors += 1;
+    }
+
+    // Update thermophile relay completion state
+    for (const r of state.relays) {
+      const targetDoor = state.doors[r.targets[r.channel]];
+      if (targetDoor && targetDoor.power >= 90) {
+        r.status = "completed";
+      } else if (state.selectedRelayId === r.id) {
+        r.status = "selected";
+      } else {
+        r.status = "idle";
+      }
     }
 
     // Update click pulses
@@ -365,31 +385,79 @@
       ctx.fillText(e.label, e.x, e.y + e.r + 16);
     }
 
-    // Two-node Thermophile Relays
+    // Two-node Thermophile Relays with shape + idle/selected/completed states
     for (const r of state.relays) {
       const isHover = state.hoverTarget && state.hoverTarget.type === "relay" && state.hoverTarget.id === r.id;
+      const drawR = r.r + (isHover ? 2 : 0) + (r.status === "selected" ? 3 : 0);
+
+      let strokeColor = "#22d3ee";
+      let glowColor = "#22d3ee";
+      let statusText = "IDLE";
+      let statusColor = "#7dd3fc";
+
+      if (r.status === "selected") {
+        strokeColor = "#fde047";
+        glowColor = "#facc15";
+        statusText = "SELECTED";
+        statusColor = "#fef08a";
+      } else if (r.status === "completed") {
+        strokeColor = "#34d399";
+        glowColor = "#10b981";
+        statusText = "COMPLETED";
+        statusColor = "#6ee7b7";
+      } else if (r.channel === 1) {
+        strokeColor = "#38bdf8";
+      }
+
       ctx.save();
-      ctx.shadowColor = r.channel === 0 ? "#22d3ee" : "#34d399";
-      ctx.shadowBlur = isHover ? 22 : 14;
-      const rRad = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, r.r);
-      rRad.addColorStop(0, "#155e75");
-      rRad.addColorStop(1, "#082f49");
+      ctx.shadowColor = glowColor;
+      ctx.shadowBlur = isHover || r.status === "selected" ? 24 : 14;
+      const rRad = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, drawR);
+      rRad.addColorStop(0, r.status === "completed" ? "#065f46" : "#155e75");
+      rRad.addColorStop(1, r.status === "completed" ? "#022c22" : "#082f49");
       ctx.fillStyle = rRad;
-      ctx.strokeStyle = isHover ? "#e0f2fe" : (r.channel === 0 ? "#22d3ee" : "#34d399");
-      ctx.lineWidth = isHover ? 3.5 : 3;
+      ctx.strokeStyle = isHover ? "#f8fafc" : strokeColor;
+      ctx.lineWidth = r.status === "selected" || isHover ? 3.5 : 3;
+
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.r + (isHover ? 2 : 0), 0, Math.PI * 2);
+      if (r.shape === "hex") {
+        for (let k = 0; k < 6; k++) {
+          const angle = (Math.PI / 3) * k - Math.PI / 6;
+          const px = r.x + Math.cos(angle) * drawR;
+          const py = r.y + Math.sin(angle) * drawR;
+          if (k === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.closePath();
+      } else {
+        ctx.moveTo(r.x, r.y - drawR);
+        ctx.lineTo(r.x + drawR, r.y);
+        ctx.lineTo(r.x, r.y + drawR);
+        ctx.lineTo(r.x - drawR, r.y);
+        ctx.closePath();
+      }
       ctx.fill();
       ctx.stroke();
+
+      // Selected outer ring
+      if (r.status === "selected") {
+        ctx.strokeStyle = "rgba(253, 224, 71, 0.55)";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.arc(r.x, r.y, drawR + 9, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
 
       ctx.fillStyle = "#e0f2fe";
       ctx.font = "bold 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
-      ctx.fillText(`CH ${r.channel + 1}`, r.x, r.y + 4);
-      ctx.fillStyle = "#7dd3fc";
-      ctx.font = "10px Segoe UI, sans-serif";
-      ctx.fillText(r.label || `NODE ${r.id + 1}`, r.x, r.y + r.r + 15);
+      ctx.fillText(r.status === "completed" ? `✓ CH ${r.channel + 1}` : `CH ${r.channel + 1}`, r.x, r.y + 4);
+      ctx.fillStyle = statusColor;
+      ctx.font = "bold 9px Segoe UI, sans-serif";
+      ctx.fillText(`${r.label} · ${statusText}`, r.x, r.y + drawR + 16);
     }
 
     // Calcifying Barriers (dormant when hazardsActive is false)
@@ -510,10 +578,14 @@
 
     if (!state.running) return;
 
-    // Check relays
+    // Check relays: first click selects, second click toggles channel
     for (const r of state.relays) {
-      if (Math.hypot(mx - r.x, my - r.y) <= r.r + 8) {
-        r.channel = (r.channel + 1) % r.targets.length;
+      if (Math.hypot(mx - r.x, my - r.y) <= r.r + 10) {
+        if (state.selectedRelayId === r.id) {
+          r.channel = (r.channel + 1) % r.targets.length;
+        } else {
+          state.selectedRelayId = r.id;
+        }
         state.pulses.push({ x: r.x, y: r.y, r: r.r, alpha: 0.9 });
         return;
       }
