@@ -36,7 +36,9 @@
     barriers: [],
     doors: [],
     particles: [],
-    pulses: []
+    pulses: [],
+    hoverTarget: null,
+    hazardsActive: false
   };
 
   function resetGame() {
@@ -55,14 +57,13 @@
       { id: 2, x: 130, y: 400, r: 28, heat: 88, cooldown: 0, label: "EMBER C" }
     ];
 
-    // Thermophile relay nodes: route 0 = upper/straight, route 1 = cross/lower
+    // Two-node thermophile relay network
     state.relays = [
-      { id: 0, x: 370, y: 140, r: 22, channel: 0, targets: [0, 1] },
-      { id: 1, x: 370, y: 270, r: 22, channel: 0, targets: [1, 2] },
-      { id: 2, x: 370, y: 400, r: 22, channel: 0, targets: [2, 0] }
+      { id: 0, x: 370, y: 185, r: 26, channel: 0, targets: [0, 1], label: "NODE A" },
+      { id: 1, x: 370, y: 355, r: 26, channel: 0, targets: [1, 2], label: "NODE B" }
     ];
 
-    // Calcifying tide barriers along the middle-right shelf
+    // Calcifying tide barriers kept inactive (dormant) for this step
     state.barriers = [
       { id: 0, x: 585, y: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0 },
       { id: 1, x: 585, y: 270, w: 22, h: 82, phaseOffset: 2.1, calcified: false, progress: 0 },
@@ -134,12 +135,19 @@
       if (p.x < -10) p.x = WIDTH + 10;
     }
 
-    // Update calcifying barriers (oscillate between open and calcified)
-    const barrierSpeed = 0.75 + Math.min(state.cycle * 0.06, 0.75);
-    for (const b of state.barriers) {
-      const wave = Math.sin(state.elapsed * barrierSpeed + b.phaseOffset);
-      b.progress = (wave + 1) * 0.5; // 0..1
-      b.calcified = wave > 0.35;
+    // Calcifying barriers stay inactive while hazardsActive is false
+    if (state.hazardsActive) {
+      const barrierSpeed = 0.75 + Math.min(state.cycle * 0.06, 0.75);
+      for (const b of state.barriers) {
+        const wave = Math.sin(state.elapsed * barrierSpeed + b.phaseOffset);
+        b.progress = (wave + 1) * 0.5;
+        b.calcified = wave > 0.35;
+      }
+    } else {
+      for (const b of state.barriers) {
+        b.progress = 0;
+        b.calcified = false;
+      }
     }
 
     // Update embers (cool down over time)
@@ -156,13 +164,13 @@
     for (let i = 0; i < state.relays.length; i++) {
       const relay = state.relays[i];
       const ember = state.embers[i];
-      if (ember.heat <= 2) continue;
+      if (!ember || ember.heat <= 2) continue;
 
       const targetDoorIdx = relay.targets[relay.channel];
       const barrier = state.barriers[targetDoorIdx];
 
       if (!barrier.calcified) {
-        doorGain[targetDoorIdx] += (ember.heat / 100) * 14.5 * tideBonus;
+        doorGain[targetDoorIdx] += (ember.heat / 100) * 18.0 * tideBonus;
       }
     }
 
@@ -193,20 +201,54 @@
   }
 
   function drawReefBackground() {
+    // Glowing underwater reef backdrop
     const grad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
-    grad.addColorStop(0, "#03121c");
-    grad.addColorStop(0.5, "#061e2e");
-    grad.addColorStop(1, "#04131f");
+    grad.addColorStop(0, "#02101a");
+    grad.addColorStop(0.45, "#052236");
+    grad.addColorStop(1, "#031320");
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
+    // Soft bioluminescent light shafts from above
+    ctx.save();
+    for (let i = 0; i < 3; i++) {
+      const sx = 180 + i * 300;
+      const shaft = ctx.createLinearGradient(sx, 0, sx + 40, HEIGHT);
+      shaft.addColorStop(0, "rgba(34, 211, 238, 0.09)");
+      shaft.addColorStop(0.6, "rgba(16, 185, 129, 0.04)");
+      shaft.addColorStop(1, "rgba(2, 16, 26, 0)");
+      ctx.fillStyle = shaft;
+      ctx.beginPath();
+      ctx.moveTo(sx - 50, 0);
+      ctx.lineTo(sx + 80, 0);
+      ctx.lineTo(sx + 180, HEIGHT);
+      ctx.lineTo(sx - 10, HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Glowing coral shelf silhouettes along bottom edge
+    const coralColors = ["rgba(34, 211, 238, 0.14)", "rgba(52, 211, 153, 0.12)", "rgba(14, 165, 233, 0.1)"];
+    for (let i = 0; i < 7; i++) {
+      const cx = 80 + i * 135;
+      const cr = 55 + (i % 3) * 20;
+      ctx.fillStyle = coralColors[i % coralColors.length];
+      ctx.beginPath();
+      ctx.arc(cx, HEIGHT + 18, cr, Math.PI, 0);
+      ctx.fill();
+    }
+
     // Bioluminescent reef shelves
-    ctx.fillStyle = "rgba(14, 116, 144, 0.12)";
+    ctx.fillStyle = "rgba(14, 116, 144, 0.13)";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.18)";
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(45, 75, 175, 410, 18);
-    ctx.roundRect(305, 75, 130, 410, 18);
-    ctx.roundRect(760, 75, 145, 410, 18);
+    ctx.roundRect(45, 70, 175, 400, 18);
+    ctx.roundRect(305, 110, 130, 320, 18);
+    ctx.roundRect(760, 70, 145, 400, 18);
     ctx.fill();
+    ctx.stroke();
 
     // Current particles
     for (const p of state.particles) {
@@ -224,28 +266,60 @@
     ctx.fillRect(24, 18, WIDTH - 48, 8);
     ctx.fillStyle = state.tidePhase === "EBB" ? "#22d3ee" : "#34d399";
     ctx.fillRect(24, 18, (WIDTH - 48) * pct, 8);
+
+    // Brief on-canvas hint pill
+    ctx.fillStyle = "rgba(8, 28, 40, 0.78)";
+    ctx.strokeStyle = "rgba(34, 211, 238, 0.3)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(WIDTH / 2 - 210, HEIGHT - 38, 420, 26, 13);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#bae6fd";
+    ctx.font = "12px Segoe UI, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Hint: Click embers to stoke & nodes to route heat — hazards dormant", WIDTH / 2, HEIGHT - 21);
   }
 
   function drawNetworkConnections() {
     for (let i = 0; i < state.relays.length; i++) {
       const ember = state.embers[i];
       const relay = state.relays[i];
+      if (!ember) continue;
       const targetIdx = relay.targets[relay.channel];
       const door = state.doors[targetIdx];
       const barrier = state.barriers[targetIdx];
 
-      // Ember -> Relay
-      ctx.strokeStyle = ember.heat > 20 ? "rgba(245, 158, 11, 0.75)" : "rgba(100, 116, 139, 0.35)";
-      ctx.lineWidth = 4;
+      // Ember -> Relay heat gradient conduit
+      const eGrad = ctx.createLinearGradient(ember.x + ember.r, ember.y, relay.x - relay.r, relay.y);
+      if (ember.heat > 20) {
+        eGrad.addColorStop(0, "#fb923c");
+        eGrad.addColorStop(0.5, "#f59e0b");
+        eGrad.addColorStop(1, "#22d3ee");
+      } else {
+        eGrad.addColorStop(0, "rgba(120, 53, 15, 0.5)");
+        eGrad.addColorStop(1, "rgba(100, 116, 139, 0.35)");
+      }
+      ctx.strokeStyle = eGrad;
+      ctx.lineWidth = ember.heat > 20 ? 5.5 : 3.5;
       ctx.beginPath();
       ctx.moveTo(ember.x + ember.r, ember.y);
       ctx.lineTo(relay.x - relay.r, relay.y);
       ctx.stroke();
 
-      // Relay -> Door (through barrier)
+      // Relay -> Door heat gradient conduit (through barrier)
       const blocked = barrier.calcified || ember.heat <= 2;
-      ctx.strokeStyle = blocked ? "rgba(251, 113, 133, 0.35)" : "rgba(34, 211, 238, 0.85)";
-      ctx.lineWidth = blocked ? 2.5 : 4.5;
+      const dGrad = ctx.createLinearGradient(relay.x + relay.r, relay.y, door.x, door.y);
+      if (blocked) {
+        dGrad.addColorStop(0, "rgba(251, 113, 133, 0.45)");
+        dGrad.addColorStop(1, "rgba(251, 113, 133, 0.2)");
+      } else {
+        dGrad.addColorStop(0, "#f59e0b");
+        dGrad.addColorStop(0.55, "#22d3ee");
+        dGrad.addColorStop(1, "#34d399");
+      }
+      ctx.strokeStyle = dGrad;
+      ctx.lineWidth = blocked ? 2.5 : 5.5;
       ctx.setLineDash(blocked ? [6, 6] : []);
       ctx.beginPath();
       ctx.moveTo(relay.x + relay.r, relay.y);
@@ -258,14 +332,29 @@
   function drawEntities() {
     // Embers
     for (const e of state.embers) {
-      const glow = 8 + (e.heat / 100) * 18;
+      const isHover = state.hoverTarget && state.hoverTarget.type === "ember" && state.hoverTarget.id === e.id;
+      const glow = 10 + (e.heat / 100) * 20 + (isHover ? 10 : 0);
       ctx.save();
       ctx.shadowColor = "#f59e0b";
       ctx.shadowBlur = glow;
-      ctx.fillStyle = e.heat > 25 ? "#f59e0b" : "#78350f";
+      const eRad = ctx.createRadialGradient(e.x - 6, e.y - 6, 4, e.x, e.y, e.r);
+      if (e.heat > 25) {
+        eRad.addColorStop(0, "#fef08a");
+        eRad.addColorStop(0.55, "#f59e0b");
+        eRad.addColorStop(1, "#c2410c");
+      } else {
+        eRad.addColorStop(0, "#b45309");
+        eRad.addColorStop(1, "#451a03");
+      }
+      ctx.fillStyle = eRad;
       ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r, 0, Math.PI * 2);
+      ctx.arc(e.x, e.y, e.r + (isHover ? 2 : 0), 0, Math.PI * 2);
       ctx.fill();
+      if (isHover) {
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
       ctx.restore();
 
       ctx.fillStyle = "#fffbeb";
@@ -276,16 +365,20 @@
       ctx.fillText(e.label, e.x, e.y + e.r + 16);
     }
 
-    // Relays
+    // Two-node Thermophile Relays
     for (const r of state.relays) {
+      const isHover = state.hoverTarget && state.hoverTarget.type === "relay" && state.hoverTarget.id === r.id;
       ctx.save();
-      ctx.shadowColor = "#22d3ee";
-      ctx.shadowBlur = 12;
-      ctx.fillStyle = "#083344";
-      ctx.strokeStyle = r.channel === 0 ? "#22d3ee" : "#34d399";
-      ctx.lineWidth = 3;
+      ctx.shadowColor = r.channel === 0 ? "#22d3ee" : "#34d399";
+      ctx.shadowBlur = isHover ? 22 : 14;
+      const rRad = ctx.createRadialGradient(r.x, r.y, 4, r.x, r.y, r.r);
+      rRad.addColorStop(0, "#155e75");
+      rRad.addColorStop(1, "#082f49");
+      ctx.fillStyle = rRad;
+      ctx.strokeStyle = isHover ? "#e0f2fe" : (r.channel === 0 ? "#22d3ee" : "#34d399");
+      ctx.lineWidth = isHover ? 3.5 : 3;
       ctx.beginPath();
-      ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+      ctx.arc(r.x, r.y, r.r + (isHover ? 2 : 0), 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
@@ -294,20 +387,36 @@
       ctx.font = "bold 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(`CH ${r.channel + 1}`, r.x, r.y + 4);
+      ctx.fillStyle = "#7dd3fc";
+      ctx.font = "10px Segoe UI, sans-serif";
+      ctx.fillText(r.label || `NODE ${r.id + 1}`, r.x, r.y + r.r + 15);
     }
 
-    // Calcifying Barriers
+    // Calcifying Barriers (dormant when hazardsActive is false)
     for (const b of state.barriers) {
-      ctx.fillStyle = b.calcified ? "rgba(251, 113, 133, 0.85)" : "rgba(56, 189, 248, 0.2)";
-      ctx.strokeStyle = b.calcified ? "#fb7185" : "#38bdf8";
-      ctx.lineWidth = 2;
-      ctx.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
-      ctx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
-
-      ctx.fillStyle = b.calcified ? "#ffe4e6" : "#bae6fd";
-      ctx.font = "10px Segoe UI, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(b.calcified ? "CALCIFIED" : "OPEN", b.x, b.y - b.h / 2 - 8);
+      if (!state.hazardsActive) {
+        ctx.fillStyle = "rgba(56, 189, 248, 0.08)";
+        ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
+        ctx.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "rgba(186, 230, 253, 0.65)";
+        ctx.font = "10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("DORMANT", b.x, b.y - b.h / 2 - 8);
+      } else {
+        ctx.fillStyle = b.calcified ? "rgba(251, 113, 133, 0.85)" : "rgba(56, 189, 248, 0.2)";
+        ctx.strokeStyle = b.calcified ? "#fb7185" : "#38bdf8";
+        ctx.lineWidth = 2;
+        ctx.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.fillStyle = b.calcified ? "#ffe4e6" : "#bae6fd";
+        ctx.font = "10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText(b.calcified ? "CALCIFIED" : "OPEN", b.x, b.y - b.h / 2 - 8);
+      }
     }
 
     // Auxiliary Doors
@@ -374,6 +483,24 @@
     if (pointerCoordsEl) {
       pointerCoordsEl.textContent = `PTR: ${Math.round(pt.x)}, ${Math.round(pt.y)}`;
     }
+
+    let found = null;
+    for (const r of state.relays) {
+      if (Math.hypot(pt.x - r.x, pt.y - r.y) <= r.r + 8) {
+        found = { type: "relay", id: r.id };
+        break;
+      }
+    }
+    if (!found) {
+      for (const e of state.embers) {
+        if (Math.hypot(pt.x - e.x, pt.y - e.y) <= e.r + 8) {
+          found = { type: "ember", id: e.id };
+          break;
+        }
+      }
+    }
+    state.hoverTarget = found;
+    canvas.style.cursor = found ? "pointer" : "default";
   }
 
   function handleCanvasClick(event) {
