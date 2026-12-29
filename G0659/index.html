@@ -30,7 +30,7 @@
     </header>
 
     <div class="canvas-wrap">
-      <canvas id="gameCanvas" width="960" height="560"></canvas>
+      <canvas id="gameCanvas" width="960" height="540"></canvas>
 
       <div id="startOverlay" class="overlay">
         <div class="overlay-card">
@@ -59,12 +59,18 @@
       </div>
     </div>
 
-    <footer class="controls-hint">
-      <span>Click relay nodes to switch channel</span>
-      <span>·</span>
-      <span>Click embers to stoke (+Heat)</span>
-      <span>·</span>
-      <span>Watch calcifying barriers &amp; tide reversals</span>
+    <footer class="controls-bar">
+      <div class="controls-hint">
+        <span>Click relay nodes to switch channel</span>
+        <span>·</span>
+        <span>Click embers to stoke (+Heat)</span>
+        <span>·</span>
+        <span>Watch calcifying barriers &amp; tide reversals</span>
+      </div>
+      <div class="footer-actions">
+        <span id="pointerCoords" class="pointer-readout">PTR: —</span>
+        <button id="retryFooterBtn" type="button" class="btn-secondary">RETRY</button>
+      </div>
     </footer>
   </main>
 

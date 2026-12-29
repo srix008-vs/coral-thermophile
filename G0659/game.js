@@ -8,6 +8,8 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const retryFooterBtn = document.getElementById("retryFooterBtn");
+  const pointerCoordsEl = document.getElementById("pointerCoords");
 
   const tidePhaseEl = document.getElementById("tide-phase");
   const cycleCountEl = document.getElementById("cycle-count");
@@ -48,30 +50,30 @@
 
     // Cooling embers on the left reef shelf
     state.embers = [
-      { id: 0, x: 130, y: 150, r: 28, heat: 88, cooldown: 0, label: "EMBER A" },
-      { id: 1, x: 130, y: 280, r: 28, heat: 88, cooldown: 0, label: "EMBER B" },
-      { id: 2, x: 130, y: 410, r: 28, heat: 88, cooldown: 0, label: "EMBER C" }
+      { id: 0, x: 130, y: 140, r: 28, heat: 88, cooldown: 0, label: "EMBER A" },
+      { id: 1, x: 130, y: 270, r: 28, heat: 88, cooldown: 0, label: "EMBER B" },
+      { id: 2, x: 130, y: 400, r: 28, heat: 88, cooldown: 0, label: "EMBER C" }
     ];
 
     // Thermophile relay nodes: route 0 = upper/straight, route 1 = cross/lower
     state.relays = [
-      { id: 0, x: 370, y: 150, r: 22, channel: 0, targets: [0, 1] },
-      { id: 1, x: 370, y: 280, r: 22, channel: 0, targets: [1, 2] },
-      { id: 2, x: 370, y: 410, r: 22, channel: 0, targets: [2, 0] }
+      { id: 0, x: 370, y: 140, r: 22, channel: 0, targets: [0, 1] },
+      { id: 1, x: 370, y: 270, r: 22, channel: 0, targets: [1, 2] },
+      { id: 2, x: 370, y: 400, r: 22, channel: 0, targets: [2, 0] }
     ];
 
     // Calcifying tide barriers along the middle-right shelf
     state.barriers = [
-      { id: 0, x: 585, y: 150, w: 22, h: 84, phaseOffset: 0.0, calcified: false, progress: 0 },
-      { id: 1, x: 585, y: 280, w: 22, h: 84, phaseOffset: 2.1, calcified: false, progress: 0 },
-      { id: 2, x: 585, y: 410, w: 22, h: 84, phaseOffset: 4.2, calcified: false, progress: 0 }
+      { id: 0, x: 585, y: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0 },
+      { id: 1, x: 585, y: 270, w: 22, h: 82, phaseOffset: 2.1, calcified: false, progress: 0 },
+      { id: 2, x: 585, y: 400, w: 22, h: 82, phaseOffset: 4.2, calcified: false, progress: 0 }
     ];
 
     // Auxiliary doors on the right reef wall
     state.doors = [
-      { id: 0, x: 820, y: 150, w: 46, h: 74, power: 75, label: "AUX-1" },
-      { id: 1, x: 820, y: 280, w: 46, h: 74, power: 75, label: "AUX-2" },
-      { id: 2, x: 820, y: 410, w: 46, h: 74, power: 75, label: "AUX-3" }
+      { id: 0, x: 820, y: 140, w: 46, h: 72, power: 75, label: "AUX-1" },
+      { id: 1, x: 820, y: 270, w: 46, h: 72, power: 75, label: "AUX-2" },
+      { id: 2, x: 820, y: 400, w: 46, h: 72, power: 75, label: "AUX-3" }
     ];
 
     // Bioluminescent current particles
@@ -357,13 +359,29 @@
     requestAnimationFrame(loop);
   }
 
-  function handleCanvasClick(event) {
-    if (!state.running) return;
+  function mapPointerToCanvas(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = WIDTH / rect.width;
-    const scaleY = HEIGHT / rect.height;
-    const mx = (event.clientX - rect.left) * scaleX;
-    const my = (event.clientY - rect.top) * scaleY;
+    const scaleX = rect.width > 0 ? WIDTH / rect.width : 1;
+    const scaleY = rect.height > 0 ? HEIGHT / rect.height : 1;
+    return {
+      x: (clientX - rect.left) * scaleX,
+      y: (clientY - rect.top) * scaleY
+    };
+  }
+
+  function handleCanvasMove(event) {
+    const pt = mapPointerToCanvas(event.clientX, event.clientY);
+    if (pointerCoordsEl) {
+      pointerCoordsEl.textContent = `PTR: ${Math.round(pt.x)}, ${Math.round(pt.y)}`;
+    }
+  }
+
+  function handleCanvasClick(event) {
+    const pt = mapPointerToCanvas(event.clientX, event.clientY);
+    const mx = pt.x;
+    const my = pt.y;
+
+    if (!state.running) return;
 
     // Check relays
     for (const r of state.relays) {
@@ -397,7 +415,18 @@
     resetGame();
   });
 
+  if (retryFooterBtn) {
+    retryFooterBtn.addEventListener("click", () => {
+      startOverlay.classList.add("hidden");
+      gameOverOverlay.classList.add("hidden");
+      resetGame();
+    });
+  }
+
+  canvas.addEventListener("pointermove", handleCanvasMove);
   canvas.addEventListener("click", handleCanvasClick);
+
+  window.__G0659__ = { WIDTH, HEIGHT, mapPointerToCanvas };
 
   resetGame();
   state.running = false;

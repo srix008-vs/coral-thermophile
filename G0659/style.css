@@ -20,29 +20,35 @@ body {
   background: radial-gradient(circle at 50% 20%, #0a2536 0%, var(--bg-deep) 75%);
   color: var(--text-main);
   font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
-  min-height: 100vh;
+  height: 100vh;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 16px;
+  padding: 12px;
 }
 
 .game-shell {
   width: 100%;
-  max-width: 980px;
+  height: 100%;
+  max-width: 1040px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
 .hud-bar {
+  width: 100%;
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
   background: rgba(8, 28, 40, 0.85);
   border: 1px solid var(--border-glow);
   border-radius: 10px;
-  padding: 10px 16px;
+  padding: 8px 14px;
 }
 
 .title-group h1 {
@@ -96,20 +102,26 @@ body {
 
 .canvas-wrap {
   position: relative;
+  flex: 1 1 auto;
   width: 100%;
-  aspect-ratio: 960 / 560;
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--border-glow);
-  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 28px rgba(34, 211, 238, 0.12);
-  background: #030d14;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 canvas {
-  width: 100%;
-  height: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  aspect-ratio: 960 / 540;
   display: block;
   cursor: pointer;
+  border-radius: 12px;
+  border: 1px solid var(--border-glow);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55), 0 0 28px rgba(34, 211, 238, 0.12);
+  background: #030d14;
 }
 
 .overlay {
@@ -186,11 +198,51 @@ button:active {
   transform: translateY(0);
 }
 
+.controls-bar {
+  width: 100%;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background: rgba(8, 28, 40, 0.85);
+  border: 1px solid var(--border-glow);
+  border-radius: 10px;
+  padding: 6px 14px;
+}
+
 .controls-hint {
   display: flex;
-  justify-content: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
   font-size: 0.78rem;
   color: var(--text-muted);
-  opacity: 0.75;
+  opacity: 0.85;
+}
+
+.footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.pointer-readout {
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--cyan);
+  background: rgba(4, 16, 24, 0.8);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  border-radius: 6px;
+  padding: 4px 8px;
+  min-width: 96px;
+  text-align: center;
+}
+
+.btn-secondary {
+  padding: 6px 14px;
+  font-size: 0.78rem;
+  background: rgba(14, 116, 144, 0.35);
+  border: 1px solid var(--cyan);
 }
