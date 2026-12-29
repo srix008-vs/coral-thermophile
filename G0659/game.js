@@ -139,6 +139,8 @@
   function triggerGameOver(reason) {
     state.running = false;
     state.gameOver = true;
+    const heading = gameOverOverlay.querySelector("h2");
+    if (heading) heading.textContent = "REEF HABITAT COLD";
     gameOverReasonEl.textContent = reason;
     finalTimeEl.textContent = formatTime(state.elapsed);
     finalCyclesEl.textContent = String(state.cycle);
