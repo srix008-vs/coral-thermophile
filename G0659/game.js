@@ -86,11 +86,11 @@
     }));
     state.selectedRelayId = null;
 
-    // Calcifying tide barriers (dormant in Level 1, moving & active in Level 2)
+    // Calcifying tide barriers (dormant in Level 1, warning/active/recovery in Level 2)
     state.barriers = [
-      { id: 0, x: 585, y: 140, baseY: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0 },
-      { id: 1, x: 585, y: 270, baseY: 270, w: 22, h: 82, phaseOffset: 2.1, calcified: false, progress: 0 },
-      { id: 2, x: 585, y: 400, baseY: 400, w: 22, h: 82, phaseOffset: 4.2, calcified: false, progress: 0 }
+      { id: 0, x: 585, y: 140, baseY: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0, hazardState: "recovery" },
+      { id: 1, x: 585, y: 270, baseY: 270, w: 22, h: 82, phaseOffset: 0.33, calcified: false, progress: 0, hazardState: "recovery" },
+      { id: 2, x: 585, y: 400, baseY: 400, w: 22, h: 82, phaseOffset: 0.66, calcified: false, progress: 0, hazardState: "recovery" }
     ];
 
     // Auxiliary doors on the right reef wall (1 charge per door; moving in Level 2)
@@ -177,14 +177,23 @@
       if (p.x < -10) p.x = WIDTH + 10;
     }
 
-    // Calcifying barriers & doors move in Level 2; stay dormant/stationary in Level 1
+    // Calcifying barriers & doors move in Level 2 with WARNING -> ACTIVE -> RECOVERY periods
     if (state.hazardsActive) {
-      const barrierSpeed = 0.75 + Math.min(state.cycle * 0.06, 0.75);
+      const cycleDuration = 6.0;
       for (const b of state.barriers) {
-        const wave = Math.sin(state.elapsed * barrierSpeed + b.phaseOffset);
-        b.progress = (wave + 1) * 0.5;
-        b.calcified = wave > 0.35;
-        b.y = b.baseY + Math.sin(state.elapsed * 1.1 + b.phaseOffset) * 28;
+        const p = ((state.elapsed / cycleDuration) + b.phaseOffset) % 1;
+        b.progress = p;
+        if (p < 0.35) {
+          b.hazardState = "recovery";
+          b.calcified = false;
+        } else if (p < 0.60) {
+          b.hazardState = "warning";
+          b.calcified = false;
+        } else {
+          b.hazardState = "active";
+          b.calcified = true;
+        }
+        b.y = b.baseY + Math.sin(state.elapsed * 1.1 + b.phaseOffset * Math.PI * 2) * 28;
       }
       for (const d of state.doors) {
         d.y = d.baseY + Math.sin(state.elapsed * 0.9 + d.id * 1.7) * 22;
@@ -192,6 +201,7 @@
     } else {
       for (const b of state.barriers) {
         b.progress = 0;
+        b.hazardState = "recovery";
         b.calcified = false;
         b.y = b.baseY;
       }
@@ -555,6 +565,18 @@
         ctx.font = "10px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("DORMANT", b.x, b.y - b.h / 2 - 8);
+      } else if (b.hazardState === "warning") {
+        ctx.fillStyle = "rgba(245, 158, 11, 0.32)";
+        ctx.strokeStyle = "#fbbf24";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 3]);
+        ctx.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#fef08a";
+        ctx.font = "bold 10px Segoe UI, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("WARNING", b.x, b.y - b.h / 2 - 8);
       } else {
         ctx.fillStyle = b.calcified ? "rgba(251, 113, 133, 0.85)" : "rgba(56, 189, 248, 0.2)";
         ctx.strokeStyle = b.calcified ? "#fb7185" : "#38bdf8";
@@ -562,9 +584,9 @@
         ctx.fillRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
         ctx.strokeRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h);
         ctx.fillStyle = b.calcified ? "#ffe4e6" : "#bae6fd";
-        ctx.font = "10px Segoe UI, sans-serif";
+        ctx.font = "bold 10px Segoe UI, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText(b.calcified ? "CALCIFIED" : "OPEN", b.x, b.y - b.h / 2 - 8);
+        ctx.fillText(b.calcified ? "ACTIVE" : "RECOVERY", b.x, b.y - b.h / 2 - 8);
       }
     }
 
