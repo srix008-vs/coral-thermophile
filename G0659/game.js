@@ -44,7 +44,9 @@
     pulses: [],
     hoverTarget: null,
     hazardsActive: false,
-    keys: new Set()
+    keys: new Set(),
+    charges: 0,
+    chargeBuffer: 0
   };
 
   function resetGame() {
@@ -55,6 +57,8 @@
     state.tidePhase = "EBB";
     state.cycle = 1;
     state.pulses = [];
+    state.charges = 1;
+    state.chargeBuffer = 0;
 
     // Cooling embers on the left reef shelf
     state.embers = [
@@ -79,11 +83,11 @@
       { id: 2, x: 585, y: 400, w: 22, h: 82, phaseOffset: 4.2, calcified: false, progress: 0 }
     ];
 
-    // Auxiliary doors on the right reef wall
+    // Auxiliary doors on the right reef wall (1 charge per door)
     state.doors = [
-      { id: 0, x: 820, y: 140, w: 46, h: 72, power: 75, label: "AUX-1" },
-      { id: 1, x: 820, y: 270, w: 46, h: 72, power: 75, label: "AUX-2" },
-      { id: 2, x: 820, y: 400, w: 46, h: 72, power: 75, label: "AUX-3" }
+      { id: 0, x: 820, y: 140, w: 46, h: 72, power: 75, charged: false, label: "AUX-1" },
+      { id: 1, x: 820, y: 270, w: 46, h: 72, power: 75, charged: false, label: "AUX-2" },
+      { id: 2, x: 820, y: 400, w: 46, h: 72, power: 75, charged: false, label: "AUX-3" }
     ];
 
     // Bioluminescent current particles
@@ -180,6 +184,28 @@
 
       if (!barrier.calcified) {
         doorGain[targetDoorIdx] += (ember.heat / 100) * 18.0 * tideBonus;
+        state.chargeBuffer += (ember.heat / 100) * 0.28 * dt;
+      }
+    }
+
+    // Generate whole energy charges from connected cooling embers
+    while (state.chargeBuffer >= 1) {
+      state.chargeBuffer -= 1;
+      state.charges = Math.min(9, state.charges + 1);
+    }
+
+    // Spend one charge per uncharged door that is actively connected
+    for (let i = 0; i < state.relays.length; i++) {
+      const relay = state.relays[i];
+      const ember = state.embers[i];
+      if (!ember || ember.heat <= 2) continue;
+      const targetDoor = state.doors[relay.targets[relay.channel]];
+      const barrier = state.barriers[relay.targets[relay.channel]];
+      if (targetDoor && !targetDoor.charged && !barrier.calcified && state.charges >= 1) {
+        state.charges -= 1;
+        targetDoor.charged = true;
+        targetDoor.power = 100;
+        state.pulses.push({ x: targetDoor.x + targetDoor.w / 2, y: targetDoor.y, r: 22, alpha: 0.95 });
       }
     }
 
@@ -287,6 +313,19 @@
     ctx.fillRect(24, 18, WIDTH - 48, 8);
     ctx.fillStyle = state.tidePhase === "EBB" ? "#22d3ee" : "#34d399";
     ctx.fillRect(24, 18, (WIDTH - 48) * pct, 8);
+
+    // Energy charges readout badge
+    ctx.fillStyle = "rgba(8, 28, 40, 0.85)";
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.55)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(24, 34, 180, 26, 8);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#fde047";
+    ctx.font = "bold 12px Segoe UI, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`CHARGES: ${state.charges}  (1 / door)`, 36, 51);
 
     // Brief on-canvas hint pill
     ctx.fillStyle = "rgba(8, 28, 40, 0.78)";
@@ -506,7 +545,7 @@
       ctx.font = "bold 11px Segoe UI, sans-serif";
       ctx.textAlign = "center";
       ctx.fillText(d.label, d.x + d.w / 2, d.y - d.h / 2 - 8);
-      ctx.fillText(`${Math.round(d.power)}%`, d.x + d.w / 2, d.y + d.h / 2 + 16);
+      ctx.fillText(d.charged ? "1/1 CHG" : `${Math.round(d.power)}%`, d.x + d.w / 2, d.y + d.h / 2 + 16);
     }
 
     // Click pulses
