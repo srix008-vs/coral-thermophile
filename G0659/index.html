@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>G0659 — Coral Thermophile</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="game-shell">
+    <header class="hud-bar">
+      <div class="title-group">
+        <h1>CORAL THERMOPHILE</h1>
+        <span class="subtitle">Atoll-Current Network</span>
+      </div>
+      <div class="stats-group">
+        <div class="stat-pill">
+          <span class="label">TIDE</span>
+          <span id="tide-phase" class="value ebb">EBB</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">CYCLE</span>
+          <span id="cycle-count" class="value">1</span>
+        </div>
+        <div class="stat-pill">
+          <span class="label">SURVIVED</span>
+          <span id="time-survived" class="value">00:00</span>
+        </div>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="gameCanvas" width="960" height="560"></canvas>
+
+      <div id="startOverlay" class="overlay">
+        <div class="overlay-card">
+          <h2>ATOLL-CURRENT THERMOPHILE</h2>
+          <p>
+            Route thermal energy from <strong>Cooling Embers</strong> through
+            <strong>Bioluminescent Reef Shelves</strong> to power the
+            <strong>Auxiliary Doors</strong>.
+          </p>
+          <ul>
+            <li><strong>Click Nodes</strong> to toggle relay routing around <strong>Calcifying Barriers</strong>.</li>
+            <li><strong>Click Embers</strong> to stoke heat before they cool.</li>
+            <li>Adapt as tide currents reverse between <strong>EBB</strong> and <strong>FLOOD</strong>.</li>
+          </ul>
+          <button id="startBtn" type="button">START NETWORK</button>
+        </div>
+      </div>
+
+      <div id="gameOverOverlay" class="overlay hidden">
+        <div class="overlay-card">
+          <h2>REEF HABITAT COLD</h2>
+          <p id="gameOverReason">All auxiliary doors lost thermal power.</p>
+          <p class="final-score">Survived: <span id="finalTime">00:00</span> · Cycles: <span id="finalCycles">0</span></p>
+          <button id="restartBtn" type="button">RE-IGNITE</button>
+        </div>
+      </div>
+    </div>
+
+    <footer class="controls-hint">
+      <span>Click relay nodes to switch channel</span>
+      <span>·</span>
+      <span>Click embers to stoke (+Heat)</span>
+      <span>·</span>
+      <span>Watch calcifying barriers &amp; tide reversals</span>
+    </footer>
+  </main>
+
+  <script src="game.js"></script>
+</body>
+</html>
