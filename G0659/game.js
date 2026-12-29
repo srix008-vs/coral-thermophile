@@ -27,6 +27,8 @@
   const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const TIDE_DURATION = 12; // seconds per ebb or flood interval
+  const TARGET_FPS = 20;
+  const FRAME_INTERVAL = 1000 / TARGET_FPS;
 
   const INITIAL_RELAYS = [
     { id: 0, x: 370, y: 185, r: 26, shape: "hex", channel: 0, targets: [0, 1], label: "NODE A" },
@@ -709,13 +711,16 @@
 
   function loop(timestamp) {
     if (!state.lastTime) state.lastTime = timestamp;
-    const dt = Math.min((timestamp - state.lastTime) / 1000, 0.1);
-    state.lastTime = timestamp;
+    const elapsedMs = timestamp - state.lastTime;
 
-    if (state.running) {
-      update(dt);
+    if (elapsedMs >= FRAME_INTERVAL) {
+      const dt = Math.min(elapsedMs / 1000, 0.1);
+      state.lastTime = timestamp - (elapsedMs % FRAME_INTERVAL);
+      if (state.running) {
+        update(dt);
+      }
+      render();
     }
-    render();
     requestAnimationFrame(loop);
   }
 
