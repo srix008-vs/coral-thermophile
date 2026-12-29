@@ -43,7 +43,8 @@
     particles: [],
     pulses: [],
     hoverTarget: null,
-    hazardsActive: false
+    hazardsActive: false,
+    keys: new Set()
   };
 
   function resetGame() {
@@ -571,6 +572,65 @@
     canvas.style.cursor = found ? "pointer" : "default";
   }
 
+  function stokeEmber(index) {
+    const e = state.embers[index];
+    if (!e || e.cooldown > 0) return;
+    e.heat = Math.min(100, e.heat + 24);
+    e.cooldown = 1.2;
+    state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9 });
+  }
+
+  function selectRelay(index) {
+    const r = state.relays[index];
+    if (!r) return;
+    state.selectedRelayId = r.id;
+    state.pulses.push({ x: r.x, y: r.y, r: r.r, alpha: 0.7 });
+  }
+
+  function toggleSelectedRelay() {
+    if (state.selectedRelayId === null) {
+      state.selectedRelayId = 0;
+    }
+    const r = state.relays.find((item) => item.id === state.selectedRelayId);
+    if (!r) return;
+    r.channel = (r.channel + 1) % r.targets.length;
+    state.pulses.push({ x: r.x, y: r.y, r: r.r, alpha: 0.9 });
+  }
+
+  function clearInput() {
+    state.keys.clear();
+    state.hoverTarget = null;
+    canvas.style.cursor = "default";
+  }
+
+  function handleKeyDown(event) {
+    const key = event.key.toLowerCase();
+    if (["arrowup", "arrowdown", " "].includes(key)) {
+      event.preventDefault();
+    }
+
+    if (key === "r") {
+      startOverlay.classList.add("hidden");
+      gameOverOverlay.classList.add("hidden");
+      resetGame();
+      return;
+    }
+
+    if (!state.running) return;
+    state.keys.add(key);
+
+    if (key === "1") stokeEmber(0);
+    else if (key === "2") stokeEmber(1);
+    else if (key === "3") stokeEmber(2);
+    else if (key === "q" || key === "arrowup") selectRelay(0);
+    else if (key === "e" || key === "arrowdown") selectRelay(1);
+    else if (key === " " || key === "enter") toggleSelectedRelay();
+  }
+
+  function handleKeyUp(event) {
+    state.keys.delete(event.key.toLowerCase());
+  }
+
   function handleCanvasClick(event) {
     const pt = mapPointerToCanvas(event.clientX, event.clientY);
     const mx = pt.x;
@@ -594,11 +654,7 @@
     // Check embers
     for (const e of state.embers) {
       if (Math.hypot(mx - e.x, my - e.y) <= e.r + 8) {
-        if (e.cooldown <= 0) {
-          e.heat = Math.min(100, e.heat + 24);
-          e.cooldown = 1.2;
-          state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9 });
-        }
+        stokeEmber(e.id);
         return;
       }
     }
@@ -624,6 +680,12 @@
 
   canvas.addEventListener("pointermove", handleCanvasMove);
   canvas.addEventListener("click", handleCanvasClick);
+  window.addEventListener("keydown", handleKeyDown);
+  window.addEventListener("keyup", handleKeyUp);
+  window.addEventListener("blur", clearInput);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) clearInput();
+  });
 
   window.__G0659__ = { WIDTH, HEIGHT, mapPointerToCanvas };
 

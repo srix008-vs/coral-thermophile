@@ -246,3 +246,16 @@ button:active {
   background: rgba(14, 116, 144, 0.35);
   border: 1px solid var(--cyan);
 }
+
+kbd {
+  display: inline-block;
+  padding: 1px 5px;
+  font-size: 0.7rem;
+  font-family: inherit;
+  font-weight: 700;
+  color: var(--cyan);
+  background: rgba(4, 16, 24, 0.9);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  border-radius: 4px;
+  margin: 0 1px;
+}
