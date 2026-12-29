@@ -23,6 +23,7 @@
 
   const WIDTH = canvas.width;
   const HEIGHT = canvas.height;
+  const reducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const TIDE_DURATION = 12; // seconds per ebb or flood interval
 
@@ -38,6 +39,7 @@
     level: 1,
     level1Completed: false,
     barrierHits: 0,
+    shakeTimer: 0,
     lastTime: 0,
     elapsed: 0,
     score: 0,
@@ -262,7 +264,7 @@
         targetDoor.credited = true;
         targetDoor.power = 100;
         state.score += 100;
-        state.pulses.push({ x: targetDoor.x + targetDoor.w / 2, y: targetDoor.y, r: 22, alpha: 0.95 });
+        state.pulses.push({ x: targetDoor.x + targetDoor.w / 2, y: targetDoor.y, r: 22, alpha: 0.95, color: "#34d399" });
       }
     }
 
@@ -287,10 +289,11 @@
       }
     }
 
-    // Update click pulses
+    // Update click pulses & brief shake
+    if (state.shakeTimer > 0) state.shakeTimer = Math.max(0, state.shakeTimer - dt);
     for (let i = state.pulses.length - 1; i >= 0; i--) {
       const pulse = state.pulses[i];
-      pulse.r += 70 * dt;
+      pulse.r += (reducedMotion ? 20 : 70) * dt;
       pulse.alpha -= 1.8 * dt;
       if (pulse.alpha <= 0) state.pulses.splice(i, 1);
     }
@@ -428,10 +431,15 @@
       }
       ctx.strokeStyle = eGrad;
       ctx.lineWidth = ember.heat > 20 ? 5.5 : 3.5;
+      if (!reducedMotion && ember.heat > 20) {
+        ctx.setLineDash([12, 8]);
+        ctx.lineDashOffset = -state.elapsed * 44;
+      }
       ctx.beginPath();
       ctx.moveTo(ember.x + ember.r, ember.y);
       ctx.lineTo(relay.x - relay.r, relay.y);
       ctx.stroke();
+      ctx.setLineDash([]);
 
       // Relay -> Door heat gradient conduit (through barrier)
       const blocked = barrier.calcified || ember.heat <= 2;
@@ -446,7 +454,13 @@
       }
       ctx.strokeStyle = dGrad;
       ctx.lineWidth = blocked ? 2.5 : 5.5;
-      ctx.setLineDash(blocked ? [6, 6] : []);
+      if (blocked) {
+        ctx.setLineDash([6, 6]);
+        ctx.lineDashOffset = 0;
+      } else if (!reducedMotion) {
+        ctx.setLineDash([14, 8]);
+        ctx.lineDashOffset = -state.elapsed * 52;
+      }
       ctx.beginPath();
       ctx.moveTo(relay.x + relay.r, relay.y);
       ctx.lineTo(door.x, door.y);
@@ -626,20 +640,29 @@
       ctx.fillText(d.charged ? "1/1 CHG" : `${Math.round(d.power)}%`, d.x + d.w / 2, d.y + d.h / 2 + 16);
     }
 
-    // Click pulses
+    // Click / success / invalid pulses
     for (const p of state.pulses) {
-      ctx.strokeStyle = `rgba(34, 211, 238, ${p.alpha})`;
-      ctx.lineWidth = 2;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, p.alpha);
+      ctx.strokeStyle = p.color || "#22d3ee";
+      ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
       ctx.stroke();
+      ctx.restore();
     }
   }
 
   function render() {
+    ctx.save();
+    if (!reducedMotion && state.shakeTimer > 0) {
+      const mag = state.shakeTimer * 18;
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
     drawReefBackground();
     drawNetworkConnections();
     drawEntities();
+    ctx.restore();
   }
 
   function loop(timestamp) {
@@ -691,10 +714,15 @@
 
   function stokeEmber(index) {
     const e = state.embers[index];
-    if (!e || e.cooldown > 0) return;
+    if (!e) return;
+    if (e.cooldown > 0) {
+      state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9, color: "#fb7185" });
+      if (!reducedMotion) state.shakeTimer = 0.16;
+      return;
+    }
     e.heat = Math.min(100, e.heat + 24);
     e.cooldown = 1.2;
-    state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9 });
+    state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9, color: "#34d399" });
   }
 
   function selectRelay(index) {
@@ -756,22 +784,22 @@
 
     if (!state.running) return;
 
-    // Check relays: first click selects, second click toggles channel
+    // Check relays: aligned with visual radius r.r
     for (const r of state.relays) {
-      if (Math.hypot(mx - r.x, my - r.y) <= r.r + 10) {
+      if (Math.hypot(mx - r.x, my - r.y) <= r.r) {
         if (state.selectedRelayId === r.id) {
           r.channel = (r.channel + 1) % r.targets.length;
         } else {
           state.selectedRelayId = r.id;
         }
-        state.pulses.push({ x: r.x, y: r.y, r: r.r, alpha: 0.9 });
+        state.pulses.push({ x: r.x, y: r.y, r: r.r, alpha: 0.9, color: "#22d3ee" });
         return;
       }
     }
 
-    // Check embers
+    // Check embers: aligned with visual radius e.r
     for (const e of state.embers) {
-      if (Math.hypot(mx - e.x, my - e.y) <= e.r + 8) {
+      if (Math.hypot(mx - e.x, my - e.y) <= e.r) {
         stokeEmber(e.id);
         return;
       }
