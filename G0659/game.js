@@ -12,7 +12,8 @@
   const pointerCoordsEl = document.getElementById("pointerCoords");
 
   const tidePhaseEl = document.getElementById("tide-phase");
-  const cycleCountEl = document.getElementById("cycle-count");
+  const progressValEl = document.getElementById("progress-val");
+  const scoreValEl = document.getElementById("score-val");
   const timeSurvivedEl = document.getElementById("time-survived");
   const gameOverReasonEl = document.getElementById("gameOverReason");
   const finalTimeEl = document.getElementById("finalTime");
@@ -31,8 +32,10 @@
   const state = {
     running: false,
     gameOver: false,
+    completed: false,
     lastTime: 0,
     elapsed: 0,
+    score: 0,
     tideTimer: TIDE_DURATION,
     tidePhase: "EBB", // "EBB" (left->right) or "FLOOD" (right->left)
     cycle: 1,
@@ -52,7 +55,9 @@
   function resetGame() {
     state.running = true;
     state.gameOver = false;
+    state.completed = false;
     state.elapsed = 0;
+    state.score = 0;
     state.tideTimer = TIDE_DURATION;
     state.tidePhase = "EBB";
     state.cycle = 1;
@@ -110,10 +115,25 @@
   }
 
   function updateHud() {
+    const chargedCount = state.doors.filter((d) => d.charged).length;
+    const totalDoors = state.doors.length || 3;
     tidePhaseEl.textContent = state.tidePhase;
     tidePhaseEl.className = `value ${state.tidePhase.toLowerCase()}`;
-    cycleCountEl.textContent = String(state.cycle);
+    if (progressValEl) progressValEl.textContent = `${chargedCount}/${totalDoors}`;
+    if (scoreValEl) scoreValEl.textContent = String(Math.floor(state.score));
     timeSurvivedEl.textContent = formatTime(state.elapsed);
+  }
+
+  function triggerCompleted() {
+    state.running = false;
+    state.completed = true;
+    updateHud();
+    const heading = gameOverOverlay.querySelector("h2");
+    if (heading) heading.textContent = "NETWORK COMPLETED";
+    gameOverReasonEl.textContent = `All ${state.doors.length} auxiliary doors powered! Final Score: ${Math.floor(state.score)}`;
+    finalTimeEl.textContent = formatTime(state.elapsed);
+    finalCyclesEl.textContent = String(state.cycle);
+    gameOverOverlay.classList.remove("hidden");
   }
 
   function triggerGameOver(reason) {
@@ -206,6 +226,7 @@
         targetDoor.charged = true;
         targetDoor.credited = true;
         targetDoor.power = 100;
+        state.score += 100;
         state.pulses.push({ x: targetDoor.x + targetDoor.w / 2, y: targetDoor.y, r: 22, alpha: 0.95 });
       }
     }
@@ -241,7 +262,9 @@
 
     updateHud();
 
-    if (poweredDoors === 0) {
+    if (state.doors.length > 0 && state.doors.every((d) => d.charged)) {
+      triggerCompleted();
+    } else if (poweredDoors === 0) {
       triggerGameOver("All auxiliary doors lost thermal power.");
     } else if (state.embers.every((e) => e.heat <= 0)) {
       triggerGameOver("All cooling embers extinguished.");
