@@ -36,6 +36,8 @@
     gameOver: false,
     completed: false,
     level: 1,
+    level1Completed: false,
+    barrierHits: 0,
     lastTime: 0,
     elapsed: 0,
     score: 0,
@@ -67,6 +69,7 @@
     state.pulses = [];
     state.charges = 1;
     state.chargeBuffer = 0;
+    state.barrierHits = 0;
     state.hazardsActive = state.level === 2;
     if (nextLevelBtn) nextLevelBtn.style.display = "none";
 
@@ -133,10 +136,13 @@
   function triggerCompleted() {
     state.running = false;
     state.completed = true;
+    if (state.level === 1) state.level1Completed = true;
     updateHud();
     const heading = gameOverOverlay.querySelector("h2");
     if (heading) heading.textContent = state.level === 1 ? "LEVEL 1 COMPLETED" : "LEVEL 2 COMPLETED";
-    gameOverReasonEl.textContent = `All ${state.doors.length} auxiliary doors powered! Final Score: ${Math.floor(state.score)}`;
+    gameOverReasonEl.textContent = state.level === 2
+      ? `Both stages completed & all barriers avoided! Final Score: ${Math.floor(state.score)}`
+      : `All ${state.doors.length} auxiliary doors powered! Final Score: ${Math.floor(state.score)}`;
     finalTimeEl.textContent = formatTime(state.elapsed);
     finalCyclesEl.textContent = String(state.cycle);
     if (nextLevelBtn) nextLevelBtn.style.display = state.level === 1 ? "inline-block" : "none";
@@ -232,6 +238,8 @@
       if (!barrier.calcified) {
         doorGain[targetDoorIdx] += (ember.heat / 100) * 18.0 * tideBonus;
         state.chargeBuffer += (ember.heat / 100) * 0.28 * dt;
+      } else if (state.hazardsActive) {
+        state.barrierHits += 1;
       }
     }
 
@@ -289,12 +297,18 @@
 
     updateHud();
 
-    if (state.doors.length > 0 && state.doors.every((d) => d.charged)) {
-      triggerCompleted();
+    if (state.level === 2 && state.barrierHits > 0) {
+      triggerGameOver("Failure: Thermal conduit struck an ACTIVE calcifying barrier.");
+    } else if (state.doors.length > 0 && state.doors.every((d) => d.charged)) {
+      if (state.level === 2 && !state.level1Completed) {
+        triggerGameOver("Failure: Complete Level 1 before claiming Level 2 victory.");
+      } else {
+        triggerCompleted();
+      }
     } else if (poweredDoors === 0) {
-      triggerGameOver("All auxiliary doors lost thermal power.");
+      triggerGameOver("Failure: All auxiliary doors lost thermal power.");
     } else if (state.embers.every((e) => e.heat <= 0)) {
-      triggerGameOver("All cooling embers extinguished.");
+      triggerGameOver("Failure: All cooling embers extinguished.");
     }
   }
 
