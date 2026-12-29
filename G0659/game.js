@@ -10,6 +10,7 @@
   const restartBtn = document.getElementById("restartBtn");
   const nextLevelBtn = document.getElementById("nextLevelBtn");
   const retryFooterBtn = document.getElementById("retryFooterBtn");
+  const muteBtn = document.getElementById("muteBtn");
   const pointerCoordsEl = document.getElementById("pointerCoords");
 
   const levelValEl = document.getElementById("level-val");
@@ -40,6 +41,8 @@
     level1Completed: false,
     barrierHits: 0,
     shakeTimer: 0,
+    muted: false,
+    audioCtx: null,
     lastTime: 0,
     elapsed: 0,
     score: 0,
@@ -135,9 +138,48 @@
     timeSurvivedEl.textContent = formatTime(state.elapsed);
   }
 
+  function playSfx(type) {
+    if (state.muted) return;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!state.audioCtx) state.audioCtx = new AudioCtx();
+      const ctxA = state.audioCtx;
+      if (ctxA.state === "suspended") ctxA.resume();
+
+      const now = ctxA.currentTime;
+      const tone = (freq, start, dur, wave = "sine", gainVal = 0.08) => {
+        const osc = ctxA.createOscillator();
+        const gain = ctxA.createGain();
+        osc.type = wave;
+        osc.frequency.setValueAtTime(freq, now + start);
+        gain.gain.setValueAtTime(gainVal, now + start);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+        osc.connect(gain);
+        gain.connect(ctxA.destination);
+        osc.start(now + start);
+        osc.stop(now + start + dur);
+      };
+
+      if (type === "valid") {
+        tone(520, 0, 0.06, "sine", 0.07);
+        tone(660, 0.05, 0.08, "sine", 0.06);
+      } else if (type === "warning") {
+        tone(320, 0, 0.12, "triangle", 0.08);
+      } else if (type === "victory") {
+        tone(523, 0, 0.12, "sine", 0.09);
+        tone(659, 0.11, 0.12, "sine", 0.09);
+        tone(784, 0.22, 0.22, "sine", 0.1);
+      }
+    } catch (_) {
+      // Ignore audio errors when autoplay is blocked
+    }
+  }
+
   function triggerCompleted() {
     state.running = false;
     state.completed = true;
+    playSfx("victory");
     if (state.level === 1) state.level1Completed = true;
     updateHud();
     const heading = gameOverOverlay.querySelector("h2");
@@ -716,12 +758,14 @@
     const e = state.embers[index];
     if (!e) return;
     if (e.cooldown > 0) {
+      playSfx("warning");
       state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9, color: "#fb7185" });
       if (!reducedMotion) state.shakeTimer = 0.16;
       return;
     }
     e.heat = Math.min(100, e.heat + 24);
     e.cooldown = 1.2;
+    playSfx("valid");
     state.pulses.push({ x: e.x, y: e.y, r: e.r, alpha: 0.9, color: "#34d399" });
   }
 
@@ -823,6 +867,13 @@
     gameOverOverlay.classList.add("hidden");
     resetGame();
   });
+
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      state.muted = !state.muted;
+      muteBtn.textContent = state.muted ? "SFX: OFF" : "SFX: ON";
+    });
+  }
 
   if (retryFooterBtn) {
     retryFooterBtn.addEventListener("click", () => {
