@@ -8,9 +8,11 @@
   const gameOverOverlay = document.getElementById("gameOverOverlay");
   const startBtn = document.getElementById("startBtn");
   const restartBtn = document.getElementById("restartBtn");
+  const nextLevelBtn = document.getElementById("nextLevelBtn");
   const retryFooterBtn = document.getElementById("retryFooterBtn");
   const pointerCoordsEl = document.getElementById("pointerCoords");
 
+  const levelValEl = document.getElementById("level-val");
   const tidePhaseEl = document.getElementById("tide-phase");
   const progressValEl = document.getElementById("progress-val");
   const scoreValEl = document.getElementById("score-val");
@@ -33,6 +35,7 @@
     running: false,
     gameOver: false,
     completed: false,
+    level: 1,
     lastTime: 0,
     elapsed: 0,
     score: 0,
@@ -64,6 +67,8 @@
     state.pulses = [];
     state.charges = 1;
     state.chargeBuffer = 0;
+    state.hazardsActive = state.level === 2;
+    if (nextLevelBtn) nextLevelBtn.style.display = "none";
 
     // Cooling embers on the left reef shelf
     state.embers = [
@@ -81,18 +86,18 @@
     }));
     state.selectedRelayId = null;
 
-    // Calcifying tide barriers kept inactive (dormant) for this step
+    // Calcifying tide barriers (dormant in Level 1, moving & active in Level 2)
     state.barriers = [
-      { id: 0, x: 585, y: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0 },
-      { id: 1, x: 585, y: 270, w: 22, h: 82, phaseOffset: 2.1, calcified: false, progress: 0 },
-      { id: 2, x: 585, y: 400, w: 22, h: 82, phaseOffset: 4.2, calcified: false, progress: 0 }
+      { id: 0, x: 585, y: 140, baseY: 140, w: 22, h: 82, phaseOffset: 0.0, calcified: false, progress: 0 },
+      { id: 1, x: 585, y: 270, baseY: 270, w: 22, h: 82, phaseOffset: 2.1, calcified: false, progress: 0 },
+      { id: 2, x: 585, y: 400, baseY: 400, w: 22, h: 82, phaseOffset: 4.2, calcified: false, progress: 0 }
     ];
 
-    // Auxiliary doors on the right reef wall (1 charge per door)
+    // Auxiliary doors on the right reef wall (1 charge per door; moving in Level 2)
     state.doors = [
-      { id: 0, x: 820, y: 140, w: 46, h: 72, power: 75, charged: false, label: "AUX-1" },
-      { id: 1, x: 820, y: 270, w: 46, h: 72, power: 75, charged: false, label: "AUX-2" },
-      { id: 2, x: 820, y: 400, w: 46, h: 72, power: 75, charged: false, label: "AUX-3" }
+      { id: 0, x: 820, y: 140, baseY: 140, w: 46, h: 72, power: 75, charged: false, credited: false, label: "AUX-1" },
+      { id: 1, x: 820, y: 270, baseY: 270, w: 46, h: 72, power: 75, charged: false, credited: false, label: "AUX-2" },
+      { id: 2, x: 820, y: 400, baseY: 400, w: 46, h: 72, power: 75, charged: false, credited: false, label: "AUX-3" }
     ];
 
     // Bioluminescent current particles
@@ -117,6 +122,7 @@
   function updateHud() {
     const chargedCount = state.doors.filter((d) => d.charged).length;
     const totalDoors = state.doors.length || 3;
+    if (levelValEl) levelValEl.textContent = String(state.level);
     tidePhaseEl.textContent = state.tidePhase;
     tidePhaseEl.className = `value ${state.tidePhase.toLowerCase()}`;
     if (progressValEl) progressValEl.textContent = `${chargedCount}/${totalDoors}`;
@@ -129,10 +135,11 @@
     state.completed = true;
     updateHud();
     const heading = gameOverOverlay.querySelector("h2");
-    if (heading) heading.textContent = "NETWORK COMPLETED";
+    if (heading) heading.textContent = state.level === 1 ? "LEVEL 1 COMPLETED" : "LEVEL 2 COMPLETED";
     gameOverReasonEl.textContent = `All ${state.doors.length} auxiliary doors powered! Final Score: ${Math.floor(state.score)}`;
     finalTimeEl.textContent = formatTime(state.elapsed);
     finalCyclesEl.textContent = String(state.cycle);
+    if (nextLevelBtn) nextLevelBtn.style.display = state.level === 1 ? "inline-block" : "none";
     gameOverOverlay.classList.remove("hidden");
   }
 
@@ -170,18 +177,26 @@
       if (p.x < -10) p.x = WIDTH + 10;
     }
 
-    // Calcifying barriers stay inactive while hazardsActive is false
+    // Calcifying barriers & doors move in Level 2; stay dormant/stationary in Level 1
     if (state.hazardsActive) {
       const barrierSpeed = 0.75 + Math.min(state.cycle * 0.06, 0.75);
       for (const b of state.barriers) {
         const wave = Math.sin(state.elapsed * barrierSpeed + b.phaseOffset);
         b.progress = (wave + 1) * 0.5;
         b.calcified = wave > 0.35;
+        b.y = b.baseY + Math.sin(state.elapsed * 1.1 + b.phaseOffset) * 28;
+      }
+      for (const d of state.doors) {
+        d.y = d.baseY + Math.sin(state.elapsed * 0.9 + d.id * 1.7) * 22;
       }
     } else {
       for (const b of state.barriers) {
         b.progress = 0;
         b.calcified = false;
+        b.y = b.baseY;
+      }
+      for (const d of state.doors) {
+        d.y = d.baseY;
       }
     }
 
@@ -730,6 +745,14 @@
     startOverlay.classList.add("hidden");
     resetGame();
   });
+
+  if (nextLevelBtn) {
+    nextLevelBtn.addEventListener("click", () => {
+      state.level = 2;
+      gameOverOverlay.classList.add("hidden");
+      resetGame();
+    });
+  }
 
   restartBtn.addEventListener("click", () => {
     gameOverOverlay.classList.add("hidden");
